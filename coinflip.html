@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CoinFlip Predictor</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#0f0f0f;font-family:'Segoe UI',Roboto,sans-serif;min-height:100vh;display:flex;justify-content:center;align-items:center;padding:16px;color:#e3e3e3}
+.card{width:100%;max-width:420px;background:#1f1f1f;border:1px solid #2c2c2c;border-radius:16px;padding:32px;box-shadow:0 4px 20px rgba(0,0,0,.4)}
+.title{font-size:28px;font-weight:600;text-align:center;margin-bottom:8px;color:#aecbfa}
+.subtitle{text-align:center;color:#9aa0a6;font-size:14px;margin-bottom:28px}
+.prediction-box{background:#161616;border:2px solid #aecbfa;border-radius:12px;padding:24px;text-align:center;margin-bottom:20px}
+.pred-label{font-size:12px;color:#9aa0a6;text-transform:uppercase;letter-spacing:1px;margin-bottom:8px}
+.pred-value{font-size:56px;font-weight:700;color:#aecbfa;margin-bottom:8px;text-shadow:0 0 20px rgba(174,203,250,.3)}
+.pred-streak{font-size:13px;color:#5f6368}
+.input-section{background:#161616;border-radius:12px;padding:20px;margin-bottom:20px}
+.input-title{font-size:12px;color:#9aa0a6;text-transform:uppercase;letter-spacing:1px;margin-bottom:12px}
+.input-row{display:flex;gap:10px;margin-bottom:12px;align-items:center}
+.input-label{color:#9aa0a6;font-size:13px;min-width:70px}
+.btn-group{display:flex;gap:8px;flex:1}
+.btn{flex:1;padding:12px;border:none;border-radius:8px;font-size:14px;font-weight:600;cursor:pointer;transition:all .15s;font-family:inherit}
+.btn-h{background:#2d3b2d;color:#34a853;border:2px solid #34a853}
+.btn-t{background:#3b2d2d;color:#ea4335;border:2px solid #ea4335}
+.btn:hover{transform:translateY(-1px);filter:brightness(1.2)}
+.btn:active{transform:translateY(0)}
+.btn.selected{box-shadow:0 0 12px currentColor}
+.btn-h.selected{background:#34a853;color:#0f0f0f}
+.btn-t.selected{background:#ea4335;color:#0f0f0f}
+.submit-btn{width:100%;padding:14px;background:#aecbfa;color:#0f0f0f;border:none;border-radius:8px;font-size:16px;font-weight:600;cursor:pointer;margin-top:8px;font-family:inherit}
+.submit-btn:hover{filter:brightness(1.1)}
+.submit-btn:disabled{opacity:.4;cursor:not-allowed}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-bottom:16px}
+.stat-box{background:#161616;border-radius:8px;padding:14px;text-align:center}
+.stat-num{font-size:28px;font-weight:700}
+.stat-label{font-size:11px;color:#5f6368;margin-top:4px;text-transform:uppercase}
+.win{color:#34a853}
+.loss{color:#ea4335}
+.neutral{color:#aecbfa}
+.history-box{background:#161616;border-radius:8px;padding:16px;max-height:140px;overflow-y:auto}
+.history-title{font-size:12px;color:#9aa0a6;margin-bottom:8px;text-transform:uppercase;letter-spacing:1px;display:flex;justify-content:space-between}
+.history-item{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #2c2c2c;font-size:13px;align-items:center}
+.history-item:last-child{border-bottom:none}
+.history-result{font-weight:600}
+.history-pred{font-size:11px;color:#5f6368}
+.correct{color:#34a853}
+.wrong{color:#ea4335}
+.loading{display:none;text-align:center;color:#aecbfa;font-size:13px;padding:8px}
+.error{color:#f28b82;font-size:12px;text-align:center;display:none;padding:8px}
+.reset-btn{width:100%;padding:10px;background:none;border:1px solid #5f6368;color:#9aa0a6;border-radius:6px;cursor:pointer;font-size:12px;margin-top:12px;font-family:inherit}
+.reset-btn:hover{border-color:#f28b82;color:#f28b82}
+::-webkit-scrollbar{width:4px}
+::-webkit-scrollbar-track{background:#161616}
+::-webkit-scrollbar-thumb{background:#5f6368;border-radius:2px}
+</style>
+<base target="_blank">
+</head>
+<body>
+<div class="card">
+<div class="title">CoinFlip Predictor</div>
+<div class="subtitle">Log your calls & results. The predictor learns.</div>
+
+<div class="prediction-box">
+<div class="pred-label">Call This Next</div>
+<div class="pred-value" id="prediction">?</div>
+<div class="pred-streak" id="streakInfo">No data yet</div>
+</div>
+
+<div class="input-section">
+<div class="input-title">Log Flip Result</div>
+<div class="input-row">
+<div class="input-label">You Called</div>
+<div class="btn-group">
+<button class="btn btn-h" id="callH" onclick="setCall('H')">HEADS</button>
+<button class="btn btn-t" id="callT" onclick="setCall('T')">TAILS</button>
+</div>
+</div>
+<div class="input-row">
+<div class="input-label">It Was</div>
+<div class="btn-group">
+<button class="btn btn-h" id="resultH" onclick="setResult('H')">HEADS</button>
+<button class="btn btn-t" id="resultT" onclick="setResult('T')">TAILS</button>
+</div>
+</div>
+<button class="submit-btn" id="submitBtn" onclick="submitFlip()" disabled>Log Flip</button>
+<div class="loading" id="loading">Fetching randomness...</div>
+<div class="error" id="error"></div>
+</div>
+
+<div class="stats">
+<div class="stat-box"><div class="stat-num neutral" id="totalFlips">0</div><div class="stat-label">Total Flips</div></div>
+<div class="stat-box"><div class="stat-num neutral" id="yourWins">0</div><div class="stat-label">Your Wins</div></div>
+<div class="stat-box"><div class="stat-num neutral" id="predCorrect">0</div><div class="stat-label">Pred Correct</div></div>
+<div class="stat-box"><div class="stat-num neutral" id="winRate">0%</div><div class="stat-label">Win Rate</div></div>
+</div>
+
+<div class="history-box">
+<div class="history-title"><span>History</span><span style="color:#5f6368;font-size:11px" id="predRate">Pred: 0%</span></div>
+<div id="historyList"><div style="color:#5f6368;font-size:13px;text-align:center;padding:12px">No flips logged yet</div></div>
+</div>
+
+<button class="reset-btn" onclick="resetData()">Reset All Data</button>
+</div>
+
+<script>
+(function(){
+let flips=JSON.parse(localStorage.getItem('cf_flips')||'[]');
+let currentCall=null;
+let currentResult=null;
+
+function save(){localStorage.setItem('cf_flips',JSON.stringify(flips))}
+
+function setCall(c){
+currentCall=c;
+document.getElementById('callH').classList.toggle('selected',c==='H');
+document.getElementById('callT').classList.toggle('selected',c==='T');
+checkReady();
+}
+
+function setResult(r){
+currentResult=r;
+document.getElementById('resultH').classList.toggle('selected',r==='H');
+document.getElementById('resultT').classList.toggle('selected',r==='T');
+checkReady();
+}
+
+function checkReady(){
+document.getElementById('submitBtn').disabled=!(currentCall&&currentResult);
+}
+
+function updateStats(){
+let total=flips.length;
+let wins=flips.filter(f=>f.call===f.result).length;
+let predCorrect=flips.filter(f=>f.pred===f.result).length;
+let winRate=total?Math.round(wins/total*100):0;
+let predRate=total?Math.round(predCorrect/total*100):0;
+document.getElementById('totalFlips').textContent=total;
+document.getElementById('yourWins').textContent=wins;
+document.getElementById('predCorrect').textContent=predCorrect;
+document.getElementById('winRate').textContent=winRate+'%';
+document.getElementById('winRate').className='stat-num '+(winRate>=50?'win':'loss');
+document.getElementById('predRate').textContent='Pred: '+predRate+'%';
+}
+
+function updateHistory(){
+let list=document.getElementById('historyList');
+if(flips.length===0){list.innerHTML='<div style="color:#5f6368;font-size:13px;text-align:center;padding:12px">No flips logged yet</div>';return}
+list.innerHTML='';
+for(let i=flips.length-1;i>=Math.max(0,flips.length-20);i--){
+let f=flips[i];
+let div=document.createElement('div');
+div.className='history-item';
+let predClass=f.pred===f.result?'correct':'wrong';
+div.innerHTML='<span>#'+(i+1)+' Called '+f.call+' &rarr; '+f.result+'</span><span class="history-pred '+predClass+'">Pred: '+f.pred+'</span>';
+list.appendChild(div);
+}
+}
+
+function getStreak(){
+if(flips.length===0)return null;
+let last=flips[flips.length-1].result;
+let count=0;
+for(let i=flips.length-1;i>=0;i--){if(flips[i].result===last)count++;else break}
+return{side:last,length:count};
+}
+
+function analyzePatterns(){
+if(flips.length<3)return null;
+let afterH={H:0,T:0},afterT={H:0,T:0};
+for(let i=0;i<flips.length-1;i++){
+if(flips[i].result==='H')afterH[flips[i+1].result]++;
+else afterT[flips[i+1].result]++;
+}
+let last=flips[flips.length-1].result;
+let data=last==='H'?afterH:afterT;
+let total=data.H+data.T;
+if(total===0)return null;
+return{hProb:data.H/total,tProb:data.T/total,last:last};
+}
+
+function analyzeYourBias(){
+if(flips.length<2)return null;
+let afterCallH={H:0,T:0},afterCallT={H:0,T:0};
+for(let i=0;i<flips.length-1;i++){
+if(flips[i].call==='H')afterCallH[flips[i+1].result]++;
+else afterCallT[flips[i+1].result]++;
+}
+let lastCall=flips[flips.length-1].call;
+let data=lastCall==='H'?afterCallH:afterCallT;
+let total=data.H+data.T;
+if(total===0)return null;
+return{hProb:data.H/total,tProb:data.T/total};
+}
+
+async function fetchRandom(){
+document.getElementById('loading').style.display='block';
+document.getElementById('error').style.display='none';
+try{
+let res=await fetch('https://www.random.org/integers/?num=1&min=0&max=1&col=1&base=10&format=plain&rnd=new',{cache:'no-store'});
+if(!res.ok)throw new Error('API down');
+let txt=await res.text();
+document.getElementById('loading').style.display='none';
+return parseInt(txt.trim());
+}catch(e){
+document.getElementById('loading').style.display='none';
+document.getElementById('error').textContent='Random.org failed, using local random';
+document.getElementById('error').style.display='block';
+return Math.random()<.5?0:1;
+}
+}
+
+function makePrediction(randomVal){
+if(flips.length===0){
+document.getElementById('prediction').textContent=randomVal===0?'H':'T';
+document.getElementById('prediction').style.color=randomVal===0?'#34a853':'#ea4335';
+document.getElementById('streakInfo').textContent='First flip — pure randomness';
+return randomVal===0?'H':'T';
+}
+
+let hScore=0,tScore=0;
+
+// Random.org (35%)
+if(randomVal===0)hScore+=35;else tScore+=35;
+
+// Streak counter (25%) — if 2+ streak, bet against it
+let streak=getStreak();
+if(streak&&streak.length>=2){
+if(streak.side==='H')tScore+=25;else hScore+=25;
+}
+
+// Result patterns (20%)
+let patterns=analyzePatterns();
+if(patterns){
+hScore+=patterns.hProb*20;
+tScore+=patterns.tProb*20;
+}
+
+// Your calling bias (20%)
+let bias=analyzeYourBias();
+if(bias){
+hScore+=bias.hProb*20;
+tScore+=bias.tProb*20;
+}
+
+let pred=hScore>=tScore?'H':'T';
+let conf=Math.abs(hScore-tScore);
+let confText=conf>55?'Very High':conf>40?'High':conf>25?'Moderate':'Low';
+let streakText=streak?streak.side+' streak x'+streak.length:'No streak';
+document.getElementById('prediction').textContent=pred;
+document.getElementById('prediction').style.color=pred==='H'?'#34a853':'#ea4335';
+document.getElementById('streakInfo').textContent=confText+' confidence | '+streakText;
+return pred;
+}
+
+async function submitFlip(){
+if(!currentCall||!currentResult)return;
+document.getElementById('submitBtn').disabled=true;
+let randomVal=await fetchRandom();
+let pred=makePrediction(randomVal);
+flips.push({call:currentCall,result:currentResult,pred:pred,time:Date.now()});
+save();
+updateStats();
+updateHistory();
+// Reset inputs
+currentCall=null;currentResult=null;
+document.getElementById('callH').classList.remove('selected');
+document.getElementById('callT').classList.remove('selected');
+document.getElementById('resultH').classList.remove('selected');
+document.getElementById('resultT').classList.remove('selected');
+document.getElementById('submitBtn').disabled=true;
+// Update prediction for NEXT flip
+setTimeout(async()=>{
+let nextRandom=await fetchRandom();
+makePrediction(nextRandom);
+},100);
+}
+
+function resetData(){
+if(!confirm('Clear ALL flip history? This cannot be undone.'))return;
+flips=[];currentCall=null;currentResult=null;
+save();
+updateStats();
+updateHistory();
+document.getElementById('callH').classList.remove('selected');
+document.getElementById('callT').classList.remove('selected');
+document.getElementById('resultH').classList.remove('selected');
+document.getElementById('resultT').classList.remove('selected');
+document.getElementById('submitBtn').disabled=true;
+document.getElementById('prediction').textContent='?';
+document.getElementById('prediction').style.color='#aecbfa';
+document.getElementById('streakInfo').textContent='No data yet';
+}
+
+// Init
+updateStats();
+updateHistory();
+if(flips.length>0){
+fetchRandom().then(r=>makePrediction(r));
+}
+
+window.setCall=setCall;
+window.setResult=setResult;
+window.submitFlip=submitFlip;
+window.resetData=resetData;
+})();
+</script>
+</body>
+</html>
